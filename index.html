@@ -314,6 +314,21 @@ html, body {
   background: var(--bg-soft, rgba(0,0,0,0.06));
   color: var(--ink-soft);
 }
+.split-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.split-preview {
+  font-size: 12px;
+  color: var(--ink-soft);
+  margin-top: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.split-preview strong {
+  color: var(--ink);
+}
 .receipt-amt {
   font-size: 14px;
   font-weight: 700;
@@ -1143,6 +1158,7 @@ html, body {
       <div class="subtitle" id="headerSubtitle">예시 데이터 · 탭해서 바로 수정</div>
     </div>
     <div class="header-actions">
+      <button type="button" class="chip-btn" id="syncBtn" aria-label="동기화">동기화</button>
       <button type="button" class="chip-btn" id="themeBtn" aria-label="테마 바꾸기">테마</button>
     </div>
   </header>
@@ -1452,14 +1468,85 @@ html, body {
   function safeGet(k) {
     try { return localStorage.getItem(k); } catch (e) { return null; }
   }
+  const LEDGER_SYNC_URL = "https://signal-desk-pwa.onrender.com/api/ledger-sync";
   function safeSet(k, v) {
     try { localStorage.setItem(k, String(v)); } catch (e) {}
+    scheduleSyncPush();
   }
   function safeDel(k) {
     try { localStorage.removeItem(k); } catch (e) {}
+    scheduleSyncPush();
   }
   function safeKeys() {
     try { return Object.keys(localStorage); } catch (e) { return []; }
+  }
+
+  let syncTimer = null;
+  let syncBusy = false;
+  function setSyncLabel(text) {
+    const el = document.getElementById("syncBtn");
+    if (el) el.textContent = text;
+  }
+  function collectSyncValues() {
+    const vals = {};
+    safeKeys().forEach(k => {
+      if (k.startsWith("tx:") || k.startsWith("cat:") || k.startsWith("income:") || k.startsWith("save:") || k.startsWith("closed:") || k === "cards" || k === "assets" || k === "goals" || k === "theme" || k === "hide_demo_hint") {
+        vals[k] = safeGet(k);
+      }
+    });
+    return vals;
+  }
+  function scheduleSyncPush() {
+    if (syncTimer) clearTimeout(syncTimer);
+    syncTimer = setTimeout(() => { syncPush(); }, 450);
+  }
+  async function syncPush() {
+    try {
+      setSyncLabel("동기화중");
+      const res = await fetch(LEDGER_SYNC_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ values: collectSyncValues() })
+      });
+      if (res.ok) {
+        const d = await res.json();
+        setSyncLabel(d && d.ok ? "동기화됨" : "동기화");
+        return;
+      }
+    } catch (e) {}
+    setSyncLabel("동기화");
+  }
+  async function syncPull(force) {
+    if (syncBusy && !force) return;
+    syncBusy = true;
+    try {
+      const res = await fetch(LEDGER_SYNC_URL);
+      if (res.ok) {
+        const d = await res.json();
+        if (d && d.ok && d.values && typeof d.values === "object") {
+          const remoteKeys = Object.keys(d.values);
+          if (remoteKeys.length > 0) {
+            let changed = false;
+            const localVals = collectSyncValues();
+            remoteKeys.forEach(k => {
+              if (localVals[k] !== String(d.values[k])) {
+                try { localStorage.setItem(k, String(d.values[k])); } catch (e) {}
+                changed = true;
+              }
+            });
+            if (changed) {
+              applyTheme(getTheme());
+              renderAll();
+            }
+            setSyncLabel("동기화됨");
+            syncBusy = false;
+            return;
+          }
+        }
+      }
+    } catch (e) {}
+    syncBusy = false;
+    setSyncLabel("동기화");
   }
   function parseJson(str, fallback) {
     if (!str) return fallback;
@@ -1901,12 +1988,14 @@ html, body {
       html += `<div class="receipt-date-head">${escapeHtml(date)} · ${won(daySum)}</div>`;
       items.forEach(tx => {
         const catObj = CATS.find(c => c.id === tx.cat);
+        const splitBadge = Number(tx.splitCount) > 1 ? `<span class="receipt-cat-badge">÷${Number(tx.splitCount)}명 · 총 ${won(tx.totalAmount || Number(tx.amount) * Number(tx.splitCount))}</span>` : "";
         html += `
           <div class="receipt-row">
             <div class="receipt-main" data-redit="${escapeHtml(tx.id)}">
               <div class="receipt-memo">${escapeHtml(tx.memo || "지출")}</div>
               <div class="receipt-meta">
                 <span class="receipt-cat-badge">${escapeHtml(catObj ? catObj.name : tx.cat)}</span>
+                ${splitBadge}
                 <span>탭해서 수정</span>
               </div>
             </div>
@@ -1954,14 +2043,27 @@ html, body {
   }
 
   function openEditTxSheet(tx) {
+    const initSplit = Math.max(1, Number(tx.splitCount || 1));
+    const initTotal = Number(tx.totalAmount || tx.amount || 0);
     openSheet(`
       <div class="sheet-head">
         <h3 class="sheet-title">내역 수정</h3>
         <button type="button" class="close-btn" data-close aria-label="닫기">×</button>
       </div>
       <div class="form-group">
-        <label class="form-label">금액 (원)</label>
-        <input class="input" type="number" id="etxAmount" value="${Number(tx.amount || 0)}" inputmode="numeric">
+        <label class="form-label">결제 총액 (원)</label>
+        <input class="input" type="number" id="etxAmount" value="${initTotal}" inputmode="numeric">
+      </div>
+      <div class="form-group">
+        <label class="form-label">1/N 인원수</label>
+        <div class="split-row">
+          <button type="button" class="receipt-pill ${initSplit === 1 ? "active" : ""}" data-esplit="1">1명</button>
+          <button type="button" class="receipt-pill ${initSplit === 2 ? "active" : ""}" data-esplit="2">2명</button>
+          <button type="button" class="receipt-pill ${initSplit === 3 ? "active" : ""}" data-esplit="3">3명</button>
+          <button type="button" class="receipt-pill ${initSplit === 4 ? "active" : ""}" data-esplit="4">4명</button>
+          <input class="input" type="number" id="etxSplit" value="${initSplit}" min="1" max="50" style="width:72px;padding:6px 8px;" inputmode="numeric">
+        </div>
+        <div class="split-preview" id="etxSplitPreview"></div>
       </div>
       <div class="form-group">
         <label class="form-label">내용</label>
@@ -1984,13 +2086,33 @@ html, body {
         <button type="button" class="btn primary" id="etxSaveBtn">수정 저장</button>
       </div>
     `);
+    const updatePreview = () => {
+      const tot = Math.max(0, Number(sheet.querySelector("#etxAmount").value) || 0);
+      const n = Math.max(1, Math.floor(Number(sheet.querySelector("#etxSplit").value) || 1));
+      const share = Math.round(tot / n);
+      sheet.querySelector("#etxSplitPreview").innerHTML = n > 1
+        ? `내 부담금: <strong>${won(share)}</strong> (총 ${won(tot)} ÷ ${n}명)`
+        : `내 부담금: <strong>${won(share)}</strong> (혼자 결제)`;
+      sheet.querySelectorAll("[data-esplit]").forEach(b => b.classList.toggle("active", Number(b.dataset.esplit) === n));
+    };
+    sheet.querySelector("#etxAmount").addEventListener("input", updatePreview);
+    sheet.querySelector("#etxSplit").addEventListener("input", updatePreview);
+    sheet.querySelectorAll("[data-esplit]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        sheet.querySelector("#etxSplit").value = btn.dataset.esplit;
+        updatePreview();
+      });
+    });
+    updatePreview();
     sheet.querySelector("#etxSaveBtn").addEventListener("click", () => {
-      const amount = Number(sheet.querySelector("#etxAmount").value);
+      const totalAmount = Number(sheet.querySelector("#etxAmount").value);
+      const splitCount = Math.max(1, Math.floor(Number(sheet.querySelector("#etxSplit").value) || 1));
+      const amount = Math.round(totalAmount / splitCount);
       const memo = sheet.querySelector("#etxMemo").value.trim() || "지출";
       const cat = sheet.querySelector("#etxCat").value;
       const date = sheet.querySelector("#etxDate").value || tx.date;
-      if (!amount || amount <= 0) return;
-      safeSet("tx:" + tx.id, JSON.stringify({ id: tx.id, ym: (date || "").slice(0, 7) || tx.ym, date, cat, memo, amount }));
+      if (!totalAmount || totalAmount <= 0) return;
+      safeSet("tx:" + tx.id, JSON.stringify({ id: tx.id, ym: (date || "").slice(0, 7) || tx.ym, date, cat, memo, amount, totalAmount, splitCount }));
       closeSheet();
       renderAll();
     });
@@ -2040,8 +2162,19 @@ html, body {
         <button type="button" class="close-btn" data-close aria-label="닫기">×</button>
       </div>
       <div class="form-group">
-        <label class="form-label">금액 (원)</label>
-        <input class="input" type="number" id="txAmount" placeholder="예: 12000" inputmode="numeric">
+        <label class="form-label">결제 총액 (원)</label>
+        <input class="input" type="number" id="txAmount" placeholder="예: 24000" inputmode="numeric">
+      </div>
+      <div class="form-group">
+        <label class="form-label">1/N 인원수</label>
+        <div class="split-row">
+          <button type="button" class="receipt-pill active" data-split="1">1명</button>
+          <button type="button" class="receipt-pill" data-split="2">2명</button>
+          <button type="button" class="receipt-pill" data-split="3">3명</button>
+          <button type="button" class="receipt-pill" data-split="4">4명</button>
+          <input class="input" type="number" id="txSplit" value="1" min="1" max="50" style="width:72px;padding:6px 8px;" inputmode="numeric">
+        </div>
+        <div class="split-preview" id="txSplitPreview">내 부담금: <strong>0원</strong> (혼자 결제)</div>
       </div>
       <div class="form-group">
         <label class="form-label">내용</label>
@@ -2063,14 +2196,33 @@ html, body {
         <button type="button" class="btn primary" id="txSaveBtn">저장하기</button>
       </div>
     `);
+    const updatePreview = () => {
+      const tot = Math.max(0, Number(sheet.querySelector("#txAmount").value) || 0);
+      const n = Math.max(1, Math.floor(Number(sheet.querySelector("#txSplit").value) || 1));
+      const share = Math.round(tot / n);
+      sheet.querySelector("#txSplitPreview").innerHTML = n > 1
+        ? `내 부담금: <strong>${won(share)}</strong> (총 ${won(tot)} ÷ ${n}명)`
+        : `내 부담금: <strong>${won(share)}</strong> (혼자 결제)`;
+      sheet.querySelectorAll("[data-split]").forEach(b => b.classList.toggle("active", Number(b.dataset.split) === n));
+    };
+    sheet.querySelector("#txAmount").addEventListener("input", updatePreview);
+    sheet.querySelector("#txSplit").addEventListener("input", updatePreview);
+    sheet.querySelectorAll("[data-split]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        sheet.querySelector("#txSplit").value = btn.dataset.split;
+        updatePreview();
+      });
+    });
     sheet.querySelector("#txSaveBtn").addEventListener("click", () => {
-      const amount = Number(sheet.querySelector("#txAmount").value);
+      const totalAmount = Number(sheet.querySelector("#txAmount").value);
+      const splitCount = Math.max(1, Math.floor(Number(sheet.querySelector("#txSplit").value) || 1));
+      const amount = Math.round(totalAmount / splitCount);
       const memo = sheet.querySelector("#txMemo").value.trim() || "지출";
       const cat = sheet.querySelector("#txCat").value;
       const date = sheet.querySelector("#txDate").value || defDate;
-      if (!amount || amount <= 0) return;
+      if (!totalAmount || totalAmount <= 0) return;
       const id = "t" + Date.now();
-      safeSet("tx:" + id, JSON.stringify({ id, ym: date.slice(0, 7) || ym, date, cat, memo, amount }));
+      safeSet("tx:" + id, JSON.stringify({ id, ym: date.slice(0, 7) || ym, date, cat, memo, amount, totalAmount, splitCount }));
       closeSheet();
       renderAll();
     });
@@ -2417,7 +2569,10 @@ html, body {
   if (receiptScopeMonthBtn) receiptScopeMonthBtn.addEventListener("click", () => { receiptScope = "month"; renderReceipts(); });
   const receiptSearchInput = document.getElementById("receiptSearch");
   if (receiptSearchInput) receiptSearchInput.addEventListener("input", () => { receiptQuery = receiptSearchInput.value; renderReceipts(); });
+  const syncBtn = document.getElementById("syncBtn");
+  if (syncBtn) syncBtn.addEventListener("click", () => { syncPull(true).then(() => syncPush()); });
   renderAll();
+  syncPull(false);
 })();
 </script>
 <script>
