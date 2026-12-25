@@ -1266,32 +1266,32 @@ html, body {
     { id: "insurance", name: "보험", desc: "실손 · 보장성 보험", type: "fixed", color: "#4A588A", budget: 100000 }
   ];
 
-  // Sample monthly baseline figures (clearly labeled 예시 데이터)
+  // Monthly baseline figures (initialized to 0 — categories preserved)
   const SAMPLE_BASE = {
-    "2026-07": { income: 3400000, save: 1000000, closed: true, cats: { food: 480000, housing: 620000, transport: 125000, shopping: 210000, cafe: 96000, sub: 98000, health: 120000, living: 82000, culture: 140000, insurance: 95000 } },
-    "2026-08": { income: 3400000, save: 950000,  closed: true, cats: { food: 530000, housing: 645000, transport: 142000, shopping: 265000, cafe: 112000, sub: 98000, health: 120000, living: 76000, culture: 185000, insurance: 95000 } },
-    "2026-09": { income: 3400000, save: 1100000, closed: true, cats: { food: 465000, housing: 615000, transport: 118000, shopping: 150000, cafe: 84000, sub: 98000, health: 135000, living: 90000, culture: 95000, insurance: 95000 } },
-    "2026-10": { income: 3500000, save: 1150000, closed: true, cats: { food: 495000, housing: 620000, transport: 130000, shopping: 240000, cafe: 92000, sub: 104000, health: 120000, living: 68000, culture: 110000, insurance: 95000 } },
-    "2026-11": { income: 3500000, save: 1200000, closed: true, cats: { food: 510000, housing: 635000, transport: 128000, shopping: 295000, cafe: 101000, sub: 104000, health: 120000, living: 85000, culture: 88000, insurance: 95000 } },
-    "2026-12": { income: 3500000, save: 1100000, closed: false, cats: { food: 382000, housing: 630000, transport: 94000, shopping: 168000, cafe: 72000, sub: 104000, health: 120000, living: 58000, culture: 64000, insurance: 95000 } }
+    "2026-07": { income: 0, save: 0, closed: false, cats: { food: 0, housing: 0, transport: 0, shopping: 0, cafe: 0, sub: 0, health: 0, living: 0, culture: 0, insurance: 0 } },
+    "2026-08": { income: 0, save: 0, closed: false, cats: { food: 0, housing: 0, transport: 0, shopping: 0, cafe: 0, sub: 0, health: 0, living: 0, culture: 0, insurance: 0 } },
+    "2026-09": { income: 0, save: 0, closed: false, cats: { food: 0, housing: 0, transport: 0, shopping: 0, cafe: 0, sub: 0, health: 0, living: 0, culture: 0, insurance: 0 } },
+    "2026-10": { income: 0, save: 0, closed: false, cats: { food: 0, housing: 0, transport: 0, shopping: 0, cafe: 0, sub: 0, health: 0, living: 0, culture: 0, insurance: 0 } },
+    "2026-11": { income: 0, save: 0, closed: false, cats: { food: 0, housing: 0, transport: 0, shopping: 0, cafe: 0, sub: 0, health: 0, living: 0, culture: 0, insurance: 0 } },
+    "2026-12": { income: 0, save: 0, closed: false, cats: { food: 0, housing: 0, transport: 0, shopping: 0, cafe: 0, sub: 0, health: 0, living: 0, culture: 0, insurance: 0 } }
   };
 
   const DEFAULT_CARDS = [
-    { id: "c1", name: "주력 신용카드 (예시)", spent: 428000, goal: 500000, note: "교통·카페·배달 5% 적립" },
-    { id: "c2", name: "생활비 체크카드 (예시)", spent: 312000, goal: 300000, note: "편의점·구독 10% 캐시백" }
+    { id: "c1", name: "주력 신용카드", spent: 0, goal: 0, note: "교통·카페·배달 5% 적립" },
+    { id: "c2", name: "생활비 체크카드", spent: 0, goal: 0, note: "편의점·구독 10% 캐시백" }
   ];
 
   const DEFAULT_ASSETS = [
-    { id: "a1", name: "입출금 · 비상금 (예시)", type: "현금", amount: 4200000 },
-    { id: "a2", name: "청약 · 적금 (예시)", type: "저축", amount: 11500000 },
-    { id: "a3", name: "주식 · ETF (예시)", type: "투자", amount: 8600000 },
-    { id: "a4", name: "전월세 보증금 (예시)", type: "보증금", amount: 10000000 },
-    { id: "a5", name: "학자금 · 카드대금 (예시)", type: "부채", amount: -1450000 }
+    { id: "a1", name: "입출금 · 비상금", type: "현금", amount: 0 },
+    { id: "a2", name: "청약 · 적금", type: "저축", amount: 0 },
+    { id: "a3", name: "주식 · ETF", type: "투자", amount: 0 },
+    { id: "a4", name: "전월세 보증금", type: "보증금", amount: 0 },
+    { id: "a5", name: "학자금 · 카드대금", type: "부채", amount: 0 }
   ];
 
   const DEFAULT_GOALS = [
-    { id: "g1", name: "비상금 1,000만원", current: 4200000, target: 10000000, note: "생활비 5개월치 확보" },
-    { id: "g2", name: "일본 여행 자금", current: 1350000, target: 2000000, note: "항공·숙소 포함" }
+    { id: "g1", name: "비상금", current: 0, target: 0, note: "생활비 5개월치 확보" },
+    { id: "g2", name: "여행 자금", current: 0, target: 0, note: "항공·숙소 포함" }
   ];
 
   let activeMonthIdx = MONTHS.length - 1;
