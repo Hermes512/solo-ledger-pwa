@@ -1,4 +1,4 @@
-const CACHE_NAME = "solo-ledger-v6";
+const CACHE_NAME = "solo-ledger-v7";
 const ASSETS = [
   "./",
   "./index.html",
